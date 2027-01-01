@@ -1,1 +1,1 @@
-window.ETCH_OPEN=false;
+window.ETCH_OPEN=true;
