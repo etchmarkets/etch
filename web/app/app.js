@@ -41,7 +41,9 @@ let filter='all',side='y',hist={};
 const LINKS=[['markets','Markets'],['prices','GPU prices'],['rent','Rent a GPU'],['payback','Payback']],TABS=[['markets','Markets','markets'],['prices','Prices','payback'],['rent','Rent','rent'],['portfolio','Portfolio','portfolio']];
 $('#links').innerHTML=LINKS.map(n=>`<a href="#/${n[0]}">${n[1]}</a>`).join('');$('#tabs').innerHTML=TABS.map(n=>`<a href="#/${n[0]}">${EA.ic[n[2]]}<span>${n[1]}</span></a>`).join('');
 // photos of real chips: [file, chip, position in the frame, 1 = the chip that is inside this GPU]
-const PH={'RTX 4090':[['ad102','AD102','50% 42%',1],['ad102-board','AD102 board','50% 40%',1],['ad102-ir','AD102','40% 50%',1]],'RTX 5090':[['tu102-ir','TU102','20% 45%',0],['ad102-back','AD102 board','30% 45%',0],['ad102-die','AD102','50% 50%',0]],'RTX 5080':[['tu106','TU106','50% 88%',0],['ga102-die','GA102','50% 40%',0],['ga102-top','GA102','50% 70%',0]],'RTX 3090':[['ga102','GA102','45% 45%',1]],'RX 9070 XT':[['vega10','Vega 10','50% 50%',0],['navi22','Navi 22','50% 40%',0]],H100:[['ga102-ir','GA102','50% 45%',0]],A100:[['tu102-die','TU102','50% 60%',0]]};
+const PH={'RTX 4090':[['ad102','AD102','50% 42%',1],['ad102-board','AD102 board','50% 40%',1],['ad102-ir','AD102','40% 50%',1]],'RTX 5090':[['tu102-ir','TU102','20% 45%',0],['ad102-back','AD102 board','30% 45%',0],['ad102-die','AD102','50% 50%',0]],'RTX 5080':[['tu106','TU106','50% 88%',0],['ga102-die','GA102','50% 40%',0],['ga102-top','GA102','50% 70%',0]],'RTX 3090':[['ga102','GA102','45% 45%',1]],'RX 9070 XT':[['vega10','Vega 10','50% 50%',0],['navi22','Navi 22','50% 40%',0]],H100:[['ga102-ir','GA102','50% 45%',0]],A100:[['tu102-die','TU102','50% 60%',0]],'RX 7900 XTX':[['navi22','Navi 22','50% 40%',0]]};
+// the GPU strip at the top: order of the GPUs and the photo for each
+const GP={'RTX 5090':['ad102-back','30% 45%'],'RTX 5080':['tu106-edge','50% 50%'],'RTX 4090':['ad102','50% 42%'],'RTX 3090':['ga102','45% 45%'],'RX 9070 XT':['vega10','50% 50%'],'RX 7900 XTX':['navi22','50% 30%'],H100:['ga102-ir','50% 40%'],A100:['tu102-die','50% 90%']};
 const phOf=m=>{if(m.top)return ['vega10','Vega 10','50% 30%',0];const l=PH[m.gpu]||PH.H100;return l[(m.wk?0:m.set?1:m.type==='hour'?2:l.length===3?2:0)%l.length]};
 const img=(a,id)=>`<img src="/app/chips/${a[0]}.webp" alt="" style="object-position:${a[2]}"${id?` data-ph="${id}"`:''} loading="lazy" decoding="async">`;
 // ---- Up or Down: one market per GPU per week, Thursday to Thursday, settled from the published used price ----
@@ -89,28 +91,34 @@ const sk=c=>`<article class="k sk ${c}"></article>`;
 const CATS=[['all','All'],['up','Up or Down'],['lv','Price levels'],['top','Top GPU'],['saved','Saved']];let GF='',Q='',lastBoard=0;
 // the order and size of cards in the bento: h = 2 by 2, v = tall, w = wide, s = small, m = biggest moves
 const LAY=[['h','up-4090'],['v','rtx-5090-jan'],['m'],['q','top'],['v','rtx-5080-jan'],['v','rtx-4090-24-jan'],['s','up-5090'],['s','up-5080'],['w','3090-1500'],['v','rx-9070-xt-jan'],['s','h100-250'],['s','a100-100'],['s','up-rx9070xt'],['s','5090-5000'],['s','4090-040'],['s','5080-2000']];
-function board(){if(!CH)loadBoard();const wkd=dstr(thu()),open=MARKETS.filter(m=>!m.status&&(!m.wk||m.wk===wkd)),sets=[...new Set(open.filter(m=>m.set).map(m=>m.set))];
+function items(f){const wkd=dstr(thu()),open=MARKETS.filter(m=>!m.status&&(!m.wk||m.wk===wkd)),sets=[...new Set(open.filter(m=>m.set).map(m=>m.set))];
  let it=LAY.map(([z,k])=>{if(k==='top')k=sets.find(x=>x.startsWith('top-'))||'top-';return z==='m'?{z}:sets.includes(k)?{z,l:open.filter(m=>m.set===k).sort(srt)}:{z,m:open.find(m=>m.id===k||m.id.startsWith(k+'-2')),k}});
  const used=new Set(it.flatMap(x=>x.l||(x.m?[x.m]:[])));if(CH)it=[];open.forEach(m=>{if(!used.has(m)||CH)it.push({z:'s',m})});
- const plain=filter==='all'&&!GF&&!Q,ms=x=>x.l||(x.m?[x.m]:[]),ok=x=>{const l=ms(x);if(!l.length)return plain&&(x.z==='m'||/^(up|top)-/.test(x.k||''));const m=l[0];return (filter==='all'||(filter==='up'?!!m.wk&&!m.top:filter==='top'?!!m.top:filter==='lv'?!m.wk:S.fav.includes(m.set||m.id)))&&(!GF||l.some(y=>y.gpu===GF))&&(!Q||l.some(y=>(y.gpu+' '+qs(y)+' '+y.q).toLowerCase().replace(/[$,]/g,'').includes(Q)))};
- it=it.filter(ok);if(!plain)it=it.map(x=>x.z==='h'||x.z==='w'?{...x,z:'s'}:x).sort((a,b)=>'sqv'.indexOf(b.z)-'sqv'.indexOf(a.z));
+ const plain=f==='all'&&!GF&&!Q,ms=x=>x.l||(x.m?[x.m]:[]),ok=x=>{const l=ms(x);if(!l.length)return plain&&(x.z==='m'||/^(up|top)-/.test(x.k||''));const m=l[0];return (f==='all'||(f==='up'?!!m.wk&&!m.top:f==='top'?!!m.top:f==='lv'?!m.wk:S.fav.includes(m.set||m.id)))&&(!GF||l.some(y=>y.gpu===GF))&&(!Q||l.some(y=>(y.gpu+' '+qs(y)+' '+y.q).toLowerCase().replace(/[$,]/g,'').includes(Q)))};
+ return it.filter(ok)}
+function board(){if(!CH)loadBoard();const plain=filter==='all'&&!GF&&!Q;let it=items(filter);if(!plain)it=it.map(x=>x.z==='h'||x.z==='w'?{...x,z:'s'}:x).sort((a,b)=>'sqv'.indexOf(b.z)-'sqv'.indexOf(a.z));
  const html=it.map(x=>x.z==='m'?(BOARD?kMoves():BOARD===0?sk('kv'):''):x.z==='q'?(x.l?kRace(x.l):BOARD===0?sk('kq'):''):x.l?kTall(x.l):!x.m?(BOARD===0?sk(x.z==='h'?'kh':'ks'):''):x.z==='h'?kHero(x.m):x.z==='w'?kWide(x.m):kSmall(x.m)).join('');
  const done=MARKETS.filter(m=>m.wk===dstr(thu()-7*DAY)&&!m.top&&m.status);
  return `<div class="bn${plain?'':' fl'}">${html}</div>${html?'':`<div class="none"><b>${filter==='saved'&&!GF&&!Q?'No saved markets':LOAD?'Loading markets':'No markets found'}</b><p>${filter==='saved'&&!GF&&!Q?'Press the bookmark on a market to keep it here.':LOAD?'Reading Robinhood Chain testnet.':'Change the search or select a different GPU.'}</p>${LOAD?'':'<button class="btn" id="clr">Show all markets</button>'}</div>`}
  ${done.length&&plain?`<div class="wr"><b>Last week</b>${done.map(m=>{const e=m.priceCents/100,c=(e/m.strike-1)*100;return `<a href="#/market/${m.id}">${esc(m.gpu)} <em class="num ${c<0?'dn':''}">${m.tie?'no change':(c>0?'up ':'down ')+Math.abs(c).toFixed(1)+'%'}</em></a>`}).join('')}</div>`:''}`}
-const gpus=()=>[...new Set(MARKETS.filter(m=>!m.status).map(m=>m.gpu))];
-function cats(){$('#cats').innerHTML=CATS.map(c=>`<button data-f="${c[0]}" class="${filter===c[0]&&!GF?'on':filter===c[0]&&filter!=='all'?'on':''}">${c[1]}</button>`).join('')+'<i></i>'+gpus().map(g=>`<button data-g2="${g}" class="${GF===g?'on':''}">${g}</button>`).join('');
- $('#cats').querySelectorAll('button').forEach(b=>b.onclick=()=>{if(b.dataset.f){filter=b.dataset.f;if(filter==='all')GF=''}else GF=GF===b.dataset.g2?'':b.dataset.g2;if(!isBoard())location.hash='#/markets';else render()})}
+const gpus=()=>{const o=Object.keys(GP),n=g=>{const i=o.indexOf(g);return i<0?99:i};return [...new Set(MARKETS.filter(m=>!m.status).map(m=>m.gpu))].sort((a,b)=>n(a)-n(b))};
+let stripKey='';
+function cats(){const st=$('#strip'),gs=gpus(),key=gs.map(g=>{const c=BOARD&&BOARD.cards.find(x=>x.name===g);return g+'|'+(c?pc(chg(c)):'')}).join();
+ if(key!==stripKey){stripKey=key;const x=st.scrollLeft;st.innerHTML=`<button data-g2=""><span class="al">${EA.ic.overview}</span><b>All GPUs</b></button>`+gs.map(g=>{const c=BOARD&&BOARD.cards.find(x=>x.name===g),p=GP[g];return `<button data-g2="${esc(g)}"><span class="al">${p?`<img src="/app/chips/${p[0]}.webp" alt="" style="object-position:${p[1]}" decoding="async">`:''}</span><b>${esc(g)}</b>${c?`<em class="num ${chg(c)<0?'dn':''}">${pc(chg(c))}</em>`:/^[HA]\d/.test(g)?'<em class="hr">Hourly</em>':''}</button>`}).join('');st.scrollLeft=x;
+  st.querySelectorAll('button').forEach(b=>b.onclick=()=>{GF=GF===b.dataset.g2?'':b.dataset.g2;render()})}
+ st.querySelectorAll('button').forEach(b=>{const on=b.dataset.g2===GF;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});
+ const ct=$('#cats'),x=ct.scrollLeft;ct.innerHTML=CATS.map(c=>`<button data-f="${c[0]}" class="${filter===c[0]?'on':''}" aria-pressed="${filter===c[0]}">${c[1]}${LOAD||(!BOARD&&!CH)?'':`<i class="num">${items(c[0]).filter(x=>x.z!=='m').length}</i>`}</button>`).join('');ct.scrollLeft=x;
+ ct.querySelectorAll('button').forEach(b=>b.onclick=()=>{filter=b.dataset.f;render()});$('#nws').innerHTML=newsBar()}
 const isBoard=h=>{h=h||location.hash||'#/markets';return h==='#/markets'||h==='#/overview'||h==='#/'||h.startsWith('#/market/')};
 // news that can move a price: short facts, each with its source, kept in /app/news.json
 let NEWS;const loadNews=()=>{if(NEWS!==undefined)return;NEWS=[];fetch('/app/news.json').then(r=>r.ok?r.json():[]).then(d=>{NEWS=d.filter(x=>/^https:\/\//.test(x.url)).sort((a,b)=>a.date<b.date?1:-1);if(NEWS.length&&isBoard()){const i=$('#amt');if(!(i&&i.value)&&!$('.shr'))render()}}).catch(()=>{})};
 const nl=x=>`<a href="${esc(x.url)}" target="_blank" rel="noopener"><span>${esc(x.text)}</span><small>${esc(x.source)}, ${sh1(x.date)}</small></a>`;
 const newsBox=m=>{const l=NEWS.filter(x=>x.gpus.includes(m.gpu)).slice(0,3);return l.length?`<div class="box nb2"><h2>News</h2>${l.map(nl).join('')}</div>`:''};
-const newsBar=()=>NEWS.length&&filter==='all'&&!GF&&!Q?`<div class="nw">${nl(NEWS[0])}</div>`:'';
+const newsBar=()=>NEWS&&NEWS.length&&filter==='all'&&!GF&&!Q?`<div class="nw">${nl(NEWS[0])}</div>`:'';
 // each market has its own page, so a link to it shows a picture when it is shared
 const link=m=>'https://etch.markets/m/'+m.id+'?d='+dstr(Date.now()).slice(5).replace('-','');
 async function share(m){const u=link(m);if(navigator.share&&matchMedia('(pointer:coarse)').matches){try{await navigator.share({title:qs(m),url:u})}catch(e){}return}try{await navigator.clipboard.writeText(u);toast('Link copied')}catch(e){prompt('Copy this link',u)}}
-function vMarkets(){return `${newsBar()}${board()}<p class="nt">${CH?'Testnet markets on Robinhood Chain. Dollars and shares are test money.':'This is a demo with test money. The starting prices of markets are examples. GPU prices are real, from <a href="https://gpusold.com" target="_blank" rel="noopener">GPU Sold</a>.'} Chip photos: <a href="https://www.flickr.com/people/130561288@N04" target="_blank" rel="noopener">Fritzchens Fritz</a>, CC0, edited.</p>`}
+function vMarkets(){return `${board()}${newsBar()}<p class="nt">${CH?'Testnet markets on Robinhood Chain. Dollars and shares are test money.':'This is a demo with test money. The starting prices of markets are examples. GPU prices are real, from <a href="https://gpusold.com" target="_blank" rel="noopener">GPU Sold</a>.'} Chip photos: <a href="https://www.flickr.com/people/130561288@N04" target="_blank" rel="noopener">Fritzchens Fritz</a>, CC0, edited. The photos of the RTX 4090 and RTX 3090 show the chip in that GPU. The other photos show different chips.</p>`}
 function drawBoard(){loadNews();const v=$('#view');v.className='w board';v.innerHTML=vMarkets();lastBoard=1;
  v.querySelectorAll('[data-go]').forEach(a=>a.addEventListener('click',()=>{side=a.dataset.go;keepSide=1}));
  v.querySelectorAll('[data-fav]').forEach(b=>b.onclick=()=>{fav(b.dataset.fav);render()});const c=$('#clr');if(c)c.onclick=()=>{filter='all';GF='';Q='';$('#q').value='';render()}}
@@ -235,8 +243,13 @@ let was=location.hash,top0=0;const calm=matchMedia('(prefers-reduced-motion:redu
 addEventListener('hashchange',()=>{const h=location.hash,to=h.startsWith('#/market/')?h.slice(9):'',from=was.startsWith('#/market/')?was.slice(9):'',stay=isBoard(h)&&isBoard(was);if(!keepSide)side='y';keepSide=0;was=h;
  const go=()=>{render();if(!stay)scrollTo(0,0);if(to){const c=$('#cls');if(c)c.focus({preventScroll:true})}else if(from){const a=document.querySelector('.kl[href="#/market/'+CSS.escape(from)+'"]');if(a)a.focus({preventScroll:true})}},id=to||from,a=stay&&!!to!==!!from&&ph(to?$('#view'):$('#sheet'),id);
  if(!a||calm||!document.startViewTransition)return go();a.style.viewTransitionName='ph';const t=document.startViewTransition(()=>{a.style.viewTransitionName='';go();const b=ph(to?$('#sheet'):$('#view'),id);if(b)b.style.viewTransitionName='ph'});t.finished.finally(()=>document.querySelectorAll('[data-ph]').forEach(e=>e.style.viewTransitionName=''))});
-addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('open')&&!$('.shr'))location.hash='#/markets';if(e.key==='/'&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)){e.preventDefault();$('#q').focus()}});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('open')&&!$('.shr'))location.hash='#/markets';if(e.key==='/'&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)){e.preventDefault();find(1)}});
 $('#sheet').onclick=e=>{if(e.target===$('#sheet'))location.hash='#/markets'};
+// search opens inside the menu pill, or as a row under the bar on a phone
+const find=o=>{const h=$('.nav2');h.classList.toggle('so',!!o);document.querySelectorAll('.sb').forEach(b=>b.setAttribute('aria-expanded',!!o));if(o)$('#q').focus()};
+const shutQ=()=>{const q=$('#q');if(q.value){q.value='';Q='';if(isBoard())render()}find(0)};
+document.querySelectorAll('.sb').forEach(b=>{b.onmousedown=e=>e.preventDefault();b.onclick=()=>$('.nav2').classList.contains('so')?shutQ():find(1)});
+$('#q').onkeydown=e=>{if(e.key==='Escape'){e.stopPropagation();shutQ();$('#q').blur()}};$('#q').onblur=()=>{if(!$('#q').value)find(0)};
 $('#q').oninput=e=>{Q=e.target.value.trim().toLowerCase().replace(/[$,]/g,'');if(!isBoard()||location.hash.startsWith('#/market/'))location.hash='#/markets';else render()};
 
 // ---- testnet mode: everything below talks to the contracts ----
