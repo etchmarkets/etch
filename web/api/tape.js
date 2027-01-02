@@ -1,5 +1,5 @@
 // 30 days of used-card prices for one card from GPU Sold (https://gpusold.com), cached for six hours.
-const CARDS = ["rtx-5090", "rtx-5080", "rtx-3090-24"];
+const CARDS = ["rtx-5090", "rtx-5080", "rtx-3090-24", "rtx-4090-24", "rx-9070-xt"];
 module.exports = async (req, res) => {
   const id = String((req.query && req.query.card) || "");
   if (!CARDS.includes(id)) return res.status(400).json({ error: "unknown card" });
