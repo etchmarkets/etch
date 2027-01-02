@@ -1,0 +1,4 @@
+[
+  {"date": "2027-01-01", "text": "ASUS reportedly has a new three-fan graphics card for CES 2027. The model is not known.", "source": "VideoCardz", "url": "https://videocardz.com/newz/asus-mystery-graphics-card-features-triple-fan-cooling-design-launches-at-ces-2027", "gpus": ["RTX 5090", "RTX 5080"]},
+  {"date": "2026-12-28", "text": "ASUS shows graphics cards on January 5, but it removed the words \"next-generation\" from its announcement.", "source": "Tom's Hardware", "url": "https://www.tomshardware.com/pc-components/gpus/asus-quietly-scrubs-next-generation-graphics-cards-from-ces-2027-tease-january-5-rog-event-now-promises-innovative-gpu-and-power-solutions", "gpus": ["RTX 5090", "RTX 5080", "RX 9070 XT"]}
+]
